@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuvveti Tanıyalım - İnteraktif Test</title>
+
+<!-- Tailwind CSS (Tasarım için) -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- React ve ReactDOM (Uygulama motoru) -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+<!-- Babel (Kodu tarayıcının anlaması için) -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<!-- Google Fonts - Quicksand Yazı Tipi -->
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+body {
+font-family: 'Quicksand', sans-serif;
+background-color: #FDFBF7;
+}
+/* Defter çizgisi efekti */
+.notebook-bg {
+background-image: linear-gradient(#94a3b8 1px, transparent 1px);
+background-size: 100% 2rem;
+opacity: 0.1;
+}
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 relative">
+
+<!-- Arka plan deseni -->
+<div class="notebook-bg absolute inset-0 pointer-events-none"></div>
+<div class="absolute left-8 md:left-1/4 top-0 bottom-0 w-px bg-red-300 opacity-50 hidden md:block pointer-events-none"></div>
+
+<div id="root" class="relative z-10 w-full max-w-xl"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+// --- İKONLAR (SVG) ---
+const HeartIcon = ({ filled }) => (
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`w-6 h-6 transition-all duration-300 ${filled ? 'text-red-500 scale-110' : 'text-gray-300 scale-90'}`}>
+<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+</svg>
+);
+
+const TrophyIcon = ({ size = 48 }) => (
+<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white animate-bounce">
+<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+<path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+<path d="M4 22h16" />
+<path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+</svg>
+);
+
+const AlertIcon = ({ size = 48 }) => (
+<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white">
+<circle cx="12" cy="12" r="10" />
+<line x1="12" x2="12" y1="8" y2="12" />
+<line x1="12" x2="12.01" y1="16" y2="16" />
+</svg>
+);
+
+const RefreshIcon = () => (
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+);
+
+const CheckIcon = () => (
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-4 text-white">
+<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+<polyline points="22 4 12 14.01 9 11.01" />
+</svg>
+);
+
+const XIcon = () => (
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-4 text-white">
+<circle cx="12" cy="12" r="10" />
+<path d="m15 9-6 6" />
+<path d="m9 9 6 6" />
+</svg>
+);
+
+// --- SORULAR ---
+const questions = [
+{
+id: 1,
+text: "Duran bir cismi harekete geçirmek, hareketli bir cismi durdurmak veya yönünü değiştirmek için uygulanan etkiye ne denir?",
+options: [
+{ id: 'A', text: "Hareket" },
+{ id: 'B', text: "Kuvvet" },
+{ id: 'C', text: "Enerji" }
+],
+correct: 'B'
+},
+{
+id: 2,
+text: "Aşağıdaki varlıklardan hangisi 'sallanma' hareketi yapar?",
+options: [
+{ id: 'A', text: "Parktaki salıncak" },
+{ id: 'B', text: "Giden araba" },
+{ id: 'C', text: "Dönen topaç" }
+],
+correct: 'A'
+},
+{
+id: 3,
+text: "Çekmeceyi açarken hangi kuvveti uygularız?",
+options: [
+{ id: 'A', text: "İtme kuvveti" },
+{ id: 'B', text: "Dönme kuvveti" },
+{ id: 'C', text: "Çekme kuvveti" }
+],
+correct: 'C'
+},
+{
+id: 4,
+text: "Pistten havalanan bir uçak nasıl bir hareket yapar?",
+options: [
+{ id: 'A', text: "Yavaşlama" },
+{ id: 'B', text: "Hızlanma" },
+{ id: 'C', text: "Sallanma" }
+],
+correct: 'B'
+},
+{
+id: 5,
+text: "Aşağıdaki durumlardan hangisinde kuvvet cismin 'şeklini' değiştirmiştir?",
+options: [
+{ id: 'A', text: "Topa vurulması" },
+{ id: 'B', text: "Oyun hamurunun sıkılması" },
+{ id: 'C', text: "Kapının açılması" }
+],
+correct: 'B'
+},
+{
+id: 6,
+text: "Kırmızı ışığa yaklaşan bir otomobilin yaptığı hareket hangisidir?",
+options: [
+{ id: 'A', text: "Yavaşlama" },
+{ id: 'B', text: "Hızlanma" },
+{ id: 'C', text: "Dönme" }
+],
+correct: 'A'
+},
+{
+id: 7,
+text: "Vantilatörün pervanesi hangi hareket türüne örnektir?",
+options: [
+{ id: 'A', text: "Sallanma" },
+{ id: 'B', text: "Yön değiştirme" },
+{ id: 'C', text: "Dönme" }
+],
+correct: 'C'
+},
+{
+id: 8,
+text: "Hareket halindeki bir cisme, hareket yönüne ZIT yönde kuvvet uygularsak ne olur?",
+options: [
+{ id: 'A', text: "Hızlanır" },
+{ id: 'B', text: "Yavaşlar veya durur" },
+{ id: 'C', text: "Hiçbir şey olmaz" }
+],
+correct: 'B'
+},
+{
+id: 9,
+text: "Aşağıdakilerden hangisi hareketli cisimlerin sebep olabileceği tehlikelerden biridir?",
+options: [
+{ id: 'A', text: "Dönen pervaneye dokunmak" },
+{ id: 'B', text: "Kitap okumak" },
+{ id: 'C', text: "Yemek yemek" }
+],
+correct: 'A'
+},
+{
+id: 10,
+text: "Tenis maçında oyuncunun kendisine gelen topa raketle vurması, topun hangi özelliğini değiştirir?",
+options: [
+{ id: 'A', text: "Rengini" },
+{ id: 'B', text: "Hareket yönünü" },
+{ id: 'C', text: "Biçimini" }
+],
+correct: 'B'
+},
+{
+id: 11,
+text: "Aşağıdaki eşleştirmelerden hangisi YANLIŞTIR?",
+options: [
+{ id: 'A', text: "Topaç - Dönme" },
+{ id: 'B', text: "Beşik - Sallanma" },
+{ id: 'C', text: "Frene basılan araba - Hızlanma" }
+],
+correct: 'C'
+},
+{
+id: 12,
+text: "Bebek arabasını sürerken uyguladığımız kuvvet hangisidir?",
+options: [
+{ id: 'A', text: "İtme" },
+{ id: 'B', text: "Çekme" },
+{ id: 'C', text: "Dönme" }
+],
+correct: 'A'
+}
+];
+
+// --- ANA UYGULAMA ---
+function App() {
+const [gameState, setGameState] = useState('start'); // start, playing, result
+const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+const [score, setScore] = useState(0);
+const [lives, setLives] = useState(4);
+const [selectedOption, setSelectedOption] = useState(null);
+const [isAnswered, setIsAnswered] = useState(false);
+
+const currentQuestion = questions[currentQuestionIndex];
+
+const handleStart = () => {
+setGameState('playing');
+setCurrentQuestionIndex(0);
+setScore(0);
+setLives(4);
+setSelectedOption(null);
+setIsAnswered(false);
+};
+
+const handleAnswer = (optionId) => {
+if (isAnswered) return;
+
+setSelectedOption(optionId);
+setIsAnswered(true);
+
+const isCorrect = optionId === currentQuestion.correct;
+
+if (isCorrect) {
+setScore(s => s + 10);
+} else {
+setLives(l => l - 1);
+}
+
+// Otomatik geçiş
+setTimeout(() => {
+if (!isCorrect && lives <= 1) {
+setGameState('result');
+} else if (currentQuestionIndex < questions.length - 1) {
+setCurrentQuestionIndex(prev => prev + 1);
+setSelectedOption(null);
+setIsAnswered(false);
+} else {
+setGameState('result');
+}
+}, 1500);
+};
+
+// Seçenek renkleri (A: Turuncu, B: Mavi, C: Pembe)
+const getOptionColor = (id) => {
+switch (id) {
+case 'A': return 'bg-[#E67E22] text-white';
+case 'B': return 'bg-[#3498DB] text-white'; 
+case 'C': return 'bg-[#E91E63] text-white';
+default: return 'bg-gray-400 text-white';
+}
+};
+
+// 1. BAŞLANGIÇ EKRANI
+if (gameState === 'start') {
+return (
+<div className="bg-white rounded-[2rem] shadow-2xl overflow-hidden border-4 border-[#8D6E63] w-full">
+<div className="bg-[#FF8B66] p-8 text-center">
+<div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+<TrophyIcon />
+</div>
+<h1 className="text-3xl font-bold text-white mb-2">Kuvveti Tanıyalım</h1>
+<p className="text-orange-100 text-lg">3. Sınıf Fen Bilimleri</p>
+</div>
+<div className="p-8">
+<div className="space-y-4 mb-8">
+<div className="flex items-center gap-4 p-4 bg-blue-50 rounded-xl">
+<div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">12</div>
+<span className="text-slate-600 font-semibold">Soru</span>
+</div>
+<div className="flex items-center gap-4 p-4 bg-red-50 rounded-xl">
+<div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+<HeartIcon filled={true} />
+</div>
+<span className="text-slate-600 font-semibold">4 Can Hakkı</span>
+</div>
+</div>
+<button onClick={handleStart} className="w-full bg-[#FF8B66] hover:bg-[#ff7a50] text-white font-bold py-4 px-8 rounded-2xl shadow-lg transform transition active:scale-95 text-xl flex items-center justify-center gap-2">
+Teste Başla
+</button>
+</div>
+</div>
+);
+}
+
+// 2. SONUÇ EKRANI
+if (gameState === 'result') {
+const isWin = lives > 0;
+return (
+<div className="bg-white rounded-[2rem] shadow-2xl overflow-hidden border-4 border-[#8D6E63] w-full text-center">
+<div className={`p-8 ${isWin ? 'bg-green-500' : 'bg-red-500'}`}>
+<div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+{isWin ? <TrophyIcon /> : <AlertIcon />}
+</div>
+<h2 className="text-3xl font-bold text-white mb-2">{isWin ? 'Tebrikler!' : 'Oyun Bitti!'}</h2>
+</div>
+<div className="p-8">
+<div className="grid grid-cols-2 gap-4 mb-8">
+<div className="p-4 bg-gray-50 rounded-2xl">
+<p className="text-sm text-gray-400 font-semibold uppercase">Puan</p>
+<p className="text-3xl font-bold text-slate-700">{score}</p>
+</div>
+<div className="p-4 bg-gray-50 rounded-2xl">
+<p className="text-sm text-gray-400 font-semibold uppercase">Doğru</p>
+<p className="text-3xl font-bold text-slate-700">{Math.floor(score / 10)}/12</p>
+</div>
+</div>
+<button onClick={handleStart} className="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2">
+<RefreshIcon />
+Tekrar Oyna
+</button>
+</div>
+</div>
+);
+}
+
+// 3. OYUN EKRANI
+return (
+<div className="bg-white rounded-[2rem] shadow-2xl overflow-hidden border-4 border-white ring-4 ring-[#8D6E63] w-full">
+{/* Üst Bilgi */}
+<div className="bg-white p-6 flex items-center justify-between border-b border-slate-100">
+<div className="flex gap-1">
+{[...Array(4)].map((_, i) => (
+<div key={i}>
+<HeartIcon filled={i < lives} />
+</div>
+))}
+</div>
+<div className="bg-slate-600 text-white px-4 py-1.5 rounded-full text-sm font-bold shadow-sm">
+Soru {currentQuestionIndex + 1}/{questions.length}
+</div>
+</div>
+
+{/* Soru */}
+<div className="p-8 min-h-[160px] flex items-center justify-center bg-gradient-to-b from-white to-orange-50/30">
+<h2 className="text-2xl md:text-3xl font-bold text-slate-700 text-center leading-snug">
+{currentQuestion.text}
+</h2>
+</div>
+
+{/* Seçenekler */}
+<div className="p-6 space-y-4 bg-white">
+{currentQuestion.options.map((option) => {
+let btnClass = "bg-white border-2 border-slate-100 text-slate-600 hover:border-blue-200 hover:bg-blue-50";
+let badgeColorClass = getOptionColor(option.id);
+let iconContent = <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold mr-4 transition-colors ${badgeColorClass}`}>{option.id}</span>;
+
+if (isAnswered) {
+if (option.id === currentQuestion.correct) {
+btnClass = "bg-green-500 border-green-500 text-white shadow-lg shadow-green-200 scale-[1.02]";
+iconContent = <CheckIcon />;
+} else if (option.id === selectedOption) {
+btnClass = "bg-red-500 border-red-500 text-white shadow-lg shadow-red-200";
+iconContent = <XIcon />;
+} else {
+btnClass = "bg-gray-50 border-gray-100 text-gray-300 opacity-50";
+iconContent = <span className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold mr-4 bg-gray-200 text-gray-400">{option.id}</span>;
+}
+}
+
+return (
+<button key={option.id} disabled={isAnswered} onClick={() => handleAnswer(option.id)} className={`w-full p-4 rounded-2xl flex items-center text-left text-lg font-bold transition-all duration-300 transform ${btnClass}`}>
+{iconContent}
+<span className="flex-1">{option.text}</span>
+</button>
+);
+})}
+</div>
+
+{/* İlerleme Çubuğu */}
+<div className="h-2 bg-slate-100 w-full">
+<div className="h-full bg-[#FF8B66] transition-all duration-500" style={{ width: `${((currentQuestionIndex + 1) / questions.length) * 100}%` }}></div>
+</div>
+</div>
+);
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
